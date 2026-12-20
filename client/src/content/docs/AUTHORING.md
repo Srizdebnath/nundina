@@ -8,9 +8,10 @@ in `src/lib/docs.ts`. The reader (`src/components/docs/Markdown.tsx`) renders a
 
 1. **Cite every claim.** Repository facts as `path/to/file.rs:120`. External facts
    as `<source name>, <URL>, <access date 2026-10>`.
-2. **Devnet facts only in present tense.** NUNDINA is devnet-only. 7 of 8 programs
-   are deployed; `liquidity-facility` is built but not deployed; 0 of 8 are on
-   mainnet. It is **not audited** and there is no APY, TVL, or LP-yield claim.
+2. **Devnet facts only in present tense.** NUNDINA is devnet-only. All 8 programs
+   are deployed on devnet (`DEPLOYMENTS.md:16-23`); `liquidity-facility` is
+   deployed but unusable until the credit-gate custody upgrade executes; 0 of 8
+   are on mainnet. It is **not audited** and there is no APY, TVL, or LP-yield claim.
 3. **Never invent** program IDs, account addresses, numbers, dates, names, or
    requirements. If a fact is not in the repo, write it under an "Open questions"
    heading as `> Open question: …`.
