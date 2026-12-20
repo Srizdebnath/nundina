@@ -4,10 +4,11 @@
 // accounts or a gate-admitted buyer is skipped and the rest continue. The
 // signed instruction is decoded: settle_fill with every account the IDL
 // lists (rails + credit-gate) and the fill's index, qty and price.
+// finish (the operator closing settlement) is a no-op once not Open.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { address, generateKeyPairSigner, type Address } from "@solana/kit";
-import { settlePlan, type FillPlan } from "../src/crank.ts";
+import { finish, settlePlan, type FillPlan } from "../src/crank.ts";
 import { PROGRAM_ID } from "../src/idl.ts";
 import { holderLinkPda } from "../src/gate.ts";
 import { receiptPda } from "../src/pda.ts";
@@ -80,4 +81,16 @@ test("a fill missing token accounts or a gate-admitted buyer is skipped; the res
   const gateless = await run([{ index: 1, buyer: b2, seller: s, qty: 1n, price: 1n }]);
   assert.deepEqual(gateless.out[0]!.slice(1), ["skipped", "buyer not admitted by credit-gate (no holder link)"]);
   assert.equal(gateless.sent.length, 0);
+});
+
+test("finish signs finish_session only while the session is Open", async () => {
+  for (const [status, result, names] of [["Open", "failed", ["finish_session"]], ["Settled", "already-done", []]] as const) {
+    const { ctx, sent } = offlineCtx(await generateKeyPairSigner(), {
+      [SESSION]: [PROGRAM_ID, account("CashSession", { status })],
+    });
+    const o = await finish(ctx, SESSION, await generateKeyPairSigner());
+    assert.equal(o.result, result);
+    assert.deepEqual(sent.map((tx) => instructionName(tx[0]!.data)), names);
+    if (status === "Open") assert.equal(sent[0]![0]!.accounts, idlAccountCount("finish_session"));
+  }
 });
