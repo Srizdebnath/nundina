@@ -8,7 +8,8 @@
     "sas": "tsx sas.ts",
     "wire": "tsx wire.ts",
     "typecheck": "tsc",
-    "test": "bash test-localnet.sh"
+    "test": "bash test-localnet.sh",
+    "test:offline": "tsx --test wire.spec.ts"
   },
   "dependencies": {
     "@solana/web3.js": "^1.99.0"
