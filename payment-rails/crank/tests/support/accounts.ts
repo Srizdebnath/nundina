@@ -1,8 +1,8 @@
 // Rails accounts for in-memory RPCs: built from the IDL with the crank's own
 // encoder, so a test reads the same bytes the program writes. Unset fields
 // are zero (pubkeys the system program, enums their first variant).
-import { address, type Address, type TransactionSigner } from "@solana/kit";
-import { encode, idl, type Struct } from "../../src/idl.ts";
+import { address, getCompiledTransactionMessageDecoder, getTransactionDecoder, type Address, type TransactionSigner } from "@solana/kit";
+import { encode, idl, PROGRAM_ID, type Struct } from "../../src/idl.ts";
 import type { Ctx } from "../../src/send.ts";
 
 type T = string | { defined: { name: string } } | { array: [unknown, number] } | { option: unknown } | { vec: unknown };
@@ -33,12 +33,14 @@ export const b64 = (b: Uint8Array) => Buffer.from(b).toString("base64");
 
 /**
  * A Ctx over an in-memory RPC that serves `accounts` (address → [owner,
- * bytes]) plus any `extra` RPC methods. The blockhash fetch fails with a
- * program error, so `send` gives up without signing: reaching it (counted in
- * `seen.blockhash`) proves the instruction was built.
+ * bytes]) plus any `extra` RPC methods. `sendTransaction` records the
+ * signed transaction's rails instructions in `sent` (one entry per
+ * attempt) and fails with a program error, so `send` returns "failed"
+ * without retrying and nothing reaches a cluster.
  */
 export function offlineCtx(payer: TransactionSigner, accounts: Record<string, [Address, Uint8Array]>, extra: Record<string, unknown> = {}) {
   const seen = { blockhash: 0 };
+  const sent: { data: Uint8Array; accounts: number }[][] = [];
   const rpc = {
     getAccountInfo: (a: Address) => ({
       send: async () => ({ value: accounts[a] ? { owner: accounts[a]![0], data: [b64(accounts[a]![1]), "base64"] } : null }),
@@ -47,14 +49,28 @@ export function offlineCtx(payer: TransactionSigner, accounts: Record<string, [A
     getLatestBlockhash: () => ({
       send: async () => {
         seen.blockhash++;
+        return { value: { blockhash: "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG", lastValidBlockHeight: 1000n } };
+      },
+    }),
+    sendTransaction: (wire: string) => ({
+      send: async () => {
+        const tx = getTransactionDecoder().decode(Buffer.from(wire, "base64"));
+        const msg = getCompiledTransactionMessageDecoder().decode(tx.messageBytes);
+        if (!("instructions" in msg)) throw new Error("expected a v0 message");
+        const rails = msg.staticAccounts.indexOf(PROGRAM_ID);
+        sent.push(msg.instructions.filter((i) => i.programAddressIndex === rails)
+          .map((i) => ({ data: Uint8Array.from(i.data ?? []), accounts: i.accountIndices?.length ?? 0 })));
         throw new Error("Transaction simulation failed: custom program error: 0x1770");
       },
     }),
     ...extra,
   };
+  // Confirmation is never reached (the send fails first); subscriptions just
+  // have to exist.
+  const never = () => ({ subscribe: () => new Promise(() => {}) });
   const ctx = {
-    rpc, rpcSubscriptions: {}, payer, maxAttempts: 3, baseDelayMs: 0, log: () => {},
+    rpc, rpcSubscriptions: { signatureNotifications: never, slotNotifications: never }, payer, maxAttempts: 3, baseDelayMs: 0, log: () => {},
     fee: { minMicroLamports: 1n, maxMicroLamports: 10n, percentile: 50, retryFloorMicroLamports: 1n, jitterPct: 0 },
   } as unknown as Ctx;
-  return { ctx, seen };
+  return { ctx, seen, sent };
 }
