@@ -197,6 +197,7 @@ Local results at `3afd450`; CI results from the last complete run on `main` (`25
 | Crank typecheck / tests | Pass / **55/55** |
 | Token typecheck / tests | Pass / **7/7** (a CRLF-checkout parse failure fixed in `0473325`) |
 | Rust fmt / clippy / test, LiteSVM, fuzz | Pass in CI (above); not run locally |
+| Anchor programs on devnet | **8/8** per `DEPLOYMENTS.md:16-23`: `liquidity-facility` was deployed on 2026-10-11, after the snapshot's 7/8; it is unusable until the credit-gate custody upgrade (Squads proposal #4) executes |
 
 ## Documentation drift to resolve
 
