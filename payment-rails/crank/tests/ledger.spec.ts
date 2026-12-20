@@ -5,31 +5,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { address, getBase58Decoder, type Address } from "@solana/kit";
 import type { R } from "../src/chain.ts";
-import { encode, idl, PROGRAM_ID, type Struct } from "../src/idl.ts";
+import { idl, PROGRAM_ID, type Struct } from "../src/idl.ts";
 import { formatReport, reconcileFacility, reconcileSession } from "../src/ledger.ts";
-
-type T = string | { defined: { name: string } } | { array: [unknown, number] } | { option: unknown } | { vec: unknown };
-const types = new Map((idl.types as { name: string; type: { kind: string; fields?: { name: string; type: T }[]; variants?: { name: string }[] } }[]).map((t) => [t.name, t]));
-const ZERO_KEY = address("11111111111111111111111111111111");
-
-/** A zero value of any IDL type (first variant for enums). */
-function zero(t: T): unknown {
-  if (typeof t === "string") return t === "pubkey" ? ZERO_KEY : t === "bool" ? false : 0n;
-  if ("defined" in t) {
-    const d = types.get(t.defined.name)!;
-    if (d.type.kind === "enum") return d.type.variants![0]!.name;
-    return Object.fromEntries(d.type.fields!.map((f) => [f.name, zero(f.type)]));
-  }
-  if ("option" in t) return null;
-  if ("vec" in t) return [];
-  return Array.from({ length: t.array[1] }, () => zero(t.array[0] as T));
-}
-
-function account(name: string, fields: Struct): Uint8Array {
-  const disc = (idl.accounts as { name: string; discriminator: number[] }[]).find((a) => a.name === name)!.discriminator;
-  const value = { ...(zero({ defined: { name } }) as Struct), ...fields };
-  return Uint8Array.from([...disc, ...encode({ defined: { name } }, value as never)]);
-}
+import { account, b64 } from "./support/accounts.ts";
 
 const SESSION = address("SysvarC1ock11111111111111111111111111111111");
 const BUY = address("SysvarRent111111111111111111111111111111111");
@@ -47,7 +25,6 @@ interface World {
 }
 
 function fakeRpc(w: World): R {
-  const b64 = (b: Uint8Array) => Buffer.from(b).toString("base64");
   const b58 = getBase58Decoder();
   const discOf = (name: string) => b58.decode(Uint8Array.from((idl.accounts as { name: string; discriminator: number[] }[]).find((a) => a.name === name)!.discriminator));
   const send = <V>(v: V) => ({ send: async () => v });
