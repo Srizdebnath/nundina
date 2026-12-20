@@ -5,7 +5,8 @@
   "scripts": {
     "migrate": "tsx migrate.ts",
     "typecheck": "tsc",
-    "test": "bash test-localnet.sh"
+    "test": "bash test-localnet.sh",
+    "test:offline": "tsx --test migrate.spec.ts"
   },
   "type": "module",
   "dependencies": {
