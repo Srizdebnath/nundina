@@ -3,7 +3,7 @@
 // account count and order of writable/signer flags, discriminator, arg layout.
 // The localnet test (test-localnet.sh) runs them for real; this runs in CI.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { Keypair, type TransactionInstruction } from "@solana/web3.js";
 import { appendLotIx, GATE, registerCustodianIx, validateIx } from "./wire.ts";
@@ -52,4 +52,16 @@ test("register_custodian matches the IDL; the arg is the custodian pubkey", () =
   const ix = registerCustodianIx(payer, mint, custodian);
   matchesIdl(ix, "register_custodian");
   assert.deepEqual(ix.data.subarray(8), custodian.toBuffer());
+});
+
+test("every credit-gate seed literal in wire.ts is a seed in credit-gate's source", () => {
+  const dir = new URL("../../programs/credit-gate/src/", import.meta.url);
+  const rust = (readdirSync(dir, { recursive: true }) as string[])
+    .filter((f) => f.endsWith(".rs"))
+    .map((f) => readFileSync(new URL(f.replaceAll("\\", "/"), dir), "utf8"))
+    .join("\n");
+  // Lower-case literals are credit-gate's; MINT_CONFIG / FLAG_ACCOUNT are Token ACL's.
+  const used = [...readFileSync(new URL("./wire.ts", import.meta.url), "utf8").matchAll(/pda\(\["([a-z_]+)"/g)].map((m) => m[1]!);
+  assert.ok(used.length >= 10, `found only ${used.length} seeds`);
+  assert.deepEqual(used.filter((s) => !rust.includes(`b"${s}"`)), []);
 });
