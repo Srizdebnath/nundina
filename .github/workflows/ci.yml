@@ -353,9 +353,10 @@ jobs:
 
   # ops/squads (#126): the migration tool talks to a live cluster and its
   # end-to-end test clones Squads v4 from devnet, so CI gates what runs
-  # offline: the typecheck. Not in the main-protection ruleset yet.
+  # offline: the typecheck and the recorded-proposal checks. Not in the
+  # main-protection ruleset yet.
   squads:
-    name: ops/squads — typecheck
+    name: ops/squads — typecheck · offline test
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -370,6 +371,7 @@ jobs:
           cache-dependency-path: ops/squads/package-lock.json
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run test:offline
 
   # token/ has no Rust; its scripts talk to a live mint. CI gates what can
   # run offline: typecheck, plus the manifest drift tests in token/tests.
