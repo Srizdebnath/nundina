@@ -119,18 +119,20 @@ flowchart TB
 
 ## 4 · Where it goes — the ACL target state
 
-Today the freeze authority is the bootstrap admin wallet. P1 moves it into
-*code*:
+The bootstrap state (a human admin wallet as freeze authority) ended with
+#171: the devnet NPCS freeze authority is now the Token ACL MintConfig, which
+names `credit-gate` as its gate. What remains is the MintConfig's *own*
+authority (manual freeze/thaw), still the bootstrap key `7Udt…`:
 
 ```mermaid
 flowchart LR
-    subgraph NOW["NOW (bootstrap)"]
+    subgraph NOW["BEFORE #171 (bootstrap)"]
         W["admin wallet<br/>= freeze authority"]
         W -->|"freeze/thaw by<br/>human decision"| FA["frozen accounts"]
     end
 
-    subgraph TARGET["P1 TARGET (sRFC37)"]
-        SQ["Squads 2-of-2"] -->|"delegate freeze authority"| MC["Token ACL<br/>MintConfig PDA"]
+    subgraph TARGET["DEVNET SINCE #171 (sRFC37)"]
+        SQ["MintConfig authority<br/>bootstrap key 7Udt…<br/>(→ Squads after #172)"] -->|"delegate freeze authority"| MC["Token ACL<br/>MintConfig PDA"]
         MC -->|"names as gate"| CG["credit-gate program"]
         USER["new holder"] -->|"permissionless thaw"| MC
         CG -->|"reads SAS attestations:<br/>kyc · accredited · jurisdiction ·<br/>investor_id · expiry"| OK["approve / reject<br/>typed reason"]
@@ -148,11 +150,14 @@ payment-rails fill. `ops/gate/wire.ts` creates the Token ACL MintConfig and
 delegates the freeze authority to it. The schemas, credential and attester
 are live on devnet (`ops/gate/deployment-devnet.json`).
 
-**What is not done yet:** wiring the devnet NPCS mint to the deployed gate
-(#170/#171, see DEPLOYMENTS.md). Until that is recorded, the left-hand box
-is still what runs on devnet.
+**Wired on devnet (#171):** mint `6vt1…VKL4` has freeze authority = Token ACL
+MintConfig `3Acc…NDRS` → `credit-gate`, permissionless thaw and freeze on;
+`cd token && CLUSTER=devnet npm run verify` passes, §2.1 included. **Not done
+yet:** the MintConfig authority is still the bootstrap key `7Udt…`, kept for
+the #172 DvP (payment-rails session vaults are born frozen); it moves to the
+Squads vault after that fill (DEPLOYMENTS.md, Squads step 3).
 
-After wiring, the §2.1 provenance check becomes REQUIRED: the freeze-authority
+With the mint wired, the §2.1 provenance check is REQUIRED: the freeze-authority
 account's owner must be the Token ACL program — the only structural
 discriminator between a regulated permissioned fund and a honeypot (since
 March 2026 they share the same on-chain shape; see doc 09 §2.1).
