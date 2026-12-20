@@ -331,9 +331,10 @@ jobs:
 
   # ops/gate (#122): SAS + Token ACL onboarding tools. They talk to a live
   # cluster and their end-to-end test clones Token ACL and SAS from devnet,
-  # so CI gates the typecheck. Not in the main-protection ruleset yet.
+  # so CI gates what runs offline: the typecheck and the IDL-pinned
+  # instruction encodings. Not in the main-protection ruleset yet.
   gate-ops:
-    name: ops/gate — typecheck
+    name: ops/gate — typecheck · offline test
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -348,6 +349,7 @@ jobs:
           cache-dependency-path: ops/gate/package-lock.json
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run test:offline
 
   # ops/squads (#126): the migration tool talks to a live cluster and its
   # end-to-end test clones Squads v4 from devnet, so CI gates what runs
