@@ -203,16 +203,21 @@ Local results at `3afd450`; CI results from the last complete run on `main` (`25
 The following documents contain stale or contradictory claims relative to the
 current deployment registry and source:
 
-- `HACKATHON.md`: old NPCS treasury and Token ACL status in sections 1 and 3.
-- `README.md`: repository structure still describes services as not built in
-  one location, despite the services implementation and status table.
-- `services/README.md`: old statements that only `credit-gate` and
-  `payment-rails` are deployed and that the mark feed is not on devnet.
-- `token/TOKENOMICS.md` and `token/ARCHITECTURE.md`: pre-treasury and
-  pre-Token-ACL-wiring descriptions.
-- `payment-rails/PHASES.md`: superseded mint/gate references.
+- ~~`HACKATHON.md`: old NPCS treasury and Token ACL status in sections 1 and 3.~~
+  Already current when re-checked on 2026-12-20.
+- ~~`README.md`: repository structure still describes services as not built in
+  one location, despite the services implementation and status table.~~
+  Already current when re-checked on 2026-12-20.
+- ~~`services/README.md`: old statements that only `credit-gate` and
+  `payment-rails` are deployed and that the mark feed is not on devnet.~~
+  Already current when re-checked on 2026-12-20.
+- ~~`token/TOKENOMICS.md` and `token/ARCHITECTURE.md`: pre-treasury and
+  pre-Token-ACL-wiring descriptions.~~ Fixed in `3afd450` and `00b0860`.
+- ~~`payment-rails/PHASES.md`: superseded mint/gate references.~~ Fixed in
+  `1ee87d0`.
 - SRS 08 historical as-built sections: several rows predate #171, #192 and
-  #200 deployments and should be explicitly marked historical.
+  #200 deployments and should be explicitly marked historical. Marked, with
+  the two superseded statements named, in `f2bbeb7`.
 - `DEPLOYMENTS.md`: engine binary/source synchronization needs updating after
   current-source redeployment.
 
