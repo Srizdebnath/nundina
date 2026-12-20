@@ -182,6 +182,22 @@ generated `target/idl` files not matching committed app/crank IDLs after #201.
 The services failure is caused by `services/src/codec.ts` not matching the
 shared app decoder implementation.
 
+### Re-verification on 2026-12-20
+
+Local results at `3afd450`; CI results from the last complete run on `main` (`2561f8f`). The snapshot above is kept as recorded.
+
+| Check | Result |
+|---|---|
+| CI on `main` | **All 11 jobs pass** ([run 50631866533](https://github.com/Srizdebnath/nundina/actions/runs/50631866533)); the client job had failed at `npm ci` since 2026-10-13 on a stale lockfile (fixed in `cc93b37`) |
+| Docs workflow | **All 5 jobs pass**; the link check had failed on 51 root-relative `/docs/…` links (fixed in `2561f8f`) |
+| App lint / typecheck | Pass |
+| App tests | **99/99 pass**, 7 skipped: the IDL-drift tests skip unless `target/idl` exists (run `anchor build` first) |
+| Services typecheck | Pass |
+| Services tests | **24/24 pass**; the decoder-copy failure above no longer reproduces |
+| Crank typecheck / tests | Pass / **55/55** |
+| Token typecheck / tests | Pass / **7/7** (a CRLF-checkout parse failure fixed in `0473325`) |
+| Rust fmt / clippy / test, LiteSVM, fuzz | Pass in CI (above); not run locally |
+
 ## Documentation drift to resolve
 
 The following documents contain stale or contradictory claims relative to the
