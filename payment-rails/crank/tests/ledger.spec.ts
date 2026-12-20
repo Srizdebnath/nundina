@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { address, getBase58Decoder, type Address } from "@solana/kit";
 import type { R } from "../src/chain.ts";
 import { encode, idl, PROGRAM_ID, type Struct } from "../src/idl.ts";
-import { formatReport, reconcileSession } from "../src/ledger.ts";
+import { formatReport, reconcileFacility, reconcileSession } from "../src/ledger.ts";
 
 type T = string | { defined: { name: string } } | { array: [unknown, number] } | { option: unknown } | { vec: unknown };
 const types = new Map((idl.types as { name: string; type: { kind: string; fields?: { name: string; type: T }[]; variants?: { name: string }[] } }[]).map((t) => [t.name, t]));
@@ -124,4 +124,43 @@ test("session totals and receipt splits must add up", async () => {
   assert.equal(bad(r).length, 2);
   assert.ok(bad(r).some((n) => n.includes("Σ escrow.bond")));
   assert.ok(bad(r).some((n) => n.includes("seller+fee+reserve = gross")));
+});
+
+// ── facility: vault = funded − principal outstanding + interest collected ──
+
+const FACILITY = address("SysvarFees111111111111111111111111111111111");
+const F_VAULT = address("SysvarRewards111111111111111111111111111111");
+
+function facilityRpc(facility: Struct, advances: Struct[], vault: bigint): R {
+  const b64 = (b: Uint8Array) => Buffer.from(b).toString("base64");
+  const send = <V>(v: V) => ({ send: async () => v });
+  return {
+    getAccountInfo: (a: Address) =>
+      send({ value: a === FACILITY ? { owner: PROGRAM_ID, data: [b64(account("Facility", facility)), "base64"] } : null }),
+    getProgramAccounts: () => send(advances.map((f, i) => ({ pubkey: [BUY, SELL, RECEIPT][i]!, account: { data: [b64(account("Advance", f)), "base64"] } }))),
+    getTokenAccountBalance: () => send({ value: { amount: String(vault) } }),
+  } as unknown as R;
+}
+
+const facility = { vault: F_VAULT, total_funded: 10_000n, principal_outstanding: 4_000n, interest_collected: 25n };
+const advances = [{ facility: FACILITY, principal: 3_000n }, { facility: FACILITY, principal: 1_000n }];
+
+test("facility: balanced vault and advances reconcile", async () => {
+  const r = await reconcileFacility(facilityRpc(facility, advances, 6_025n), FACILITY);
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.warnings, []);
+});
+
+test("facility: a short vault or a drifted principal fails, a surplus warns", async () => {
+  const short = await reconcileFacility(facilityRpc(facility, advances, 6_024n), FACILITY);
+  assert.deepEqual(bad(short), ["vault ≥ funded − outstanding + interest"]);
+  const drift = await reconcileFacility(facilityRpc(facility, advances.slice(0, 1), 6_025n), FACILITY);
+  assert.deepEqual(bad(drift), ["Σ advance.principal = facility.principal_outstanding"]);
+  const extra = await reconcileFacility(facilityRpc(facility, advances, 6_030n), FACILITY);
+  assert.equal(extra.ok, true);
+  assert.match(extra.warnings[0]!, /holds 5 unaccounted micro-USDC/);
+});
+
+test("facility: a missing facility account throws", async () => {
+  await assert.rejects(reconcileFacility(facilityRpc(facility, [], 0n), BUY), /not found/);
 });
