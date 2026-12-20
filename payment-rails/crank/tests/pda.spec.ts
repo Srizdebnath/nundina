@@ -1,8 +1,9 @@
-// The crank derives rails PDAs from seed literals copied out of state.rs.
+// The crank derives PDAs from seed literals copied out of the programs
+// (rails in pda.ts; credit-gate, tranche-engine and mark-engine elsewhere).
 // A renamed seed on either side silently yields wrong addresses, so check
-// every literal pda.ts uses is a seed the program defines.
+// every literal is a seed the owning program defines.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { address } from "@solana/kit";
 import { configPda, le, sessionPda } from "../src/pda.ts";
@@ -29,4 +30,24 @@ test("PDAs are deterministic and keyed by their seeds", async () => {
   assert.equal(await configPda(), await configPda());
   assert.equal(await sessionPda(op, 1n), await sessionPda(op, 1n));
   assert.notEqual(await sessionPda(op, 1n), await sessionPda(op, 2n));
+});
+
+test("seeds the crank derives for other programs are defined in those programs", () => {
+  const rustTree = (rel: string) => {
+    const dir = new URL(rel, import.meta.url);
+    return (readdirSync(dir, { recursive: true }) as string[])
+      .filter((f) => f.endsWith(".rs"))
+      .map((f) => readFileSync(new URL(f.replaceAll("\\", "/"), dir), "utf8"))
+      .join("\n");
+  };
+  const gate = rustTree("../../../programs/credit-gate/src/");
+  const gateSeeds = [...read("../src/gate.ts").matchAll(/gatePda\("([a-z_]+)"/g)].map((m) => m[1]!);
+  assert.ok(gateSeeds.length >= 6, `found only ${gateSeeds.length} gate seeds`);
+  for (const s of gateSeeds) assert.ok(gate.includes(`b"${s}"`), `credit-gate has no seed "${s}"`);
+  // One-off derivations: distribute.ts (tranche signer, rails engine grant)
+  // and session-evidence.ts (mark-engine print record).
+  const rails = read("../../programs/payment-rails/src/state.rs");
+  assert.ok(rustTree("../../../programs/tranche-engine/src/").includes('b"te_signer"'));
+  assert.ok(rails.includes('b"engine"') && read("../src/distribute.ts").includes('encode("engine")'));
+  assert.ok(rustTree("../../../programs/mark-engine/src/").includes('b"print"') && read("../src/session-evidence.ts").includes('encode("print")'));
 });
