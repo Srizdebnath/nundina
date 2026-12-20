@@ -102,7 +102,7 @@ Keepers are an optional, bonded liveness accelerator, not a dependency. `initial
 
 The rail was built in R0–R5 (`payment-rails/PHASES.md:35-42`). The R5 row records the state of the sell-side delivery exactly:
 
-> **R5 Devnet + integration** — cash leg · live NPCS pending: NPCS leg validated against a **manifest mint, not live NPCS** (Circle devnet USDC). The cash-leg check covers the cash leg only; R5 counts as met for live NPCS when a DvP against mint `Dy1VW2…dx2i` is recorded, which waits on the gate thaw (#122, #127).
+> **R5 Devnet + integration** — cash leg · live NPCS pending: NPCS leg validated against a **manifest mint, not live NPCS** (Circle devnet USDC). The cash-leg check covers the cash leg only; R5 counts as met for live NPCS when a DvP against the live mint `6vt1wH…VKL4` is recorded on devnet (#171 replaced the dead mint `Dy1VW2…dx2i`; the gate is wired and payment-rails was upgraded to CPI it in Squads step 5, so what remains is running the session itself).
 
 (`payment-rails/PHASES.md:40`.)
 
@@ -118,13 +118,13 @@ On deployment, `payment-rails` is one of the programs live on devnet, not on mai
 |---|---|---|
 | Devnet deploy | live | `payment-rails/DEPLOYMENTS.md:12` |
 | Upgrade authority | Squads vault `8wj1EfUyfNvBaMhxBd2iuyC7RLQh9oW2AAQdNRzdXLCV` | `payment-rails/DEPLOYMENTS.md:13` |
-| Live NPCS DvP | pending gate-side thaw | `payment-rails/PHASES.md:40` |
+| Live NPCS DvP | pending: rehearsed on a devnet clone, devnet run not yet recorded | `payment-rails/PHASES.md:40` |
 | Mainnet | not deployed (devnet-only pilot) | `payment-rails/README.md:262` |
 
 ## Open questions
 
-> Open question: who owns the auction state machine (commit/reveal/clear) that the rails only implement the cash leg of? (`payment-rails/PHASES.md:46`.)
+> Open question: when will the gate recognise rails escrow vaults itself? Until then the Token ACL MintConfig authority thaws each vault by hand, so that authority stays a bootstrap key until the DvP (`payment-rails/PHASES.md:48`).
 
-> Open question: does the gate expose the escrow-vault thaw before the live NPCS DvP can be recorded? Gate side is still to build (`payment-rails/PHASES.md:47-48`).
+The auction state machine that the rails implement the cash leg of is `auction-engine` (#136) (`payment-rails/PHASES.md:46`); see [the pricing engines](/docs/08-pricing-engines).
 
 > Open question: a *frozen* ask vault blocks `refund_ask` until the freeze authority thaws it; a frozen destination is typed (`RefundAssetDestinationFrozen` / `RefundUsdcDestinationFrozen`) and resolved by passing another thawed account of the same owner (`payment-rails/PHASES.md:48`).
