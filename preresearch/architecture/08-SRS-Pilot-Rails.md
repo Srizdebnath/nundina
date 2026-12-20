@@ -66,14 +66,16 @@ over-claim. ✅ passes as specified · ⚠️ a named part is built ·
 
 > **Historical grade — superseded in part (checked 2026-12-20).** The two
 > tables above record early October 2026, before `mark-engine` went live on
-> devnet (#192). Two statements no longer hold: **AC-12** "no marks to
+> devnet (#192). Three statements no longer hold: **AC-12** "no marks to
 > reproduce (no `mark-engine`)" — the session evidence bundle (#141,
 > `payment-rails/crank/src/session-evidence.ts`) now carries mark-engine
 > events and the feed snapshot (NAV, `model_version`, `inputs_hash`, state),
 > though no live session has been exported from devnet yet; **H1** "no
 > `mark-engine` exists to verify it" — `liquidity-facility` (#139) values
-> collateral at `MARK_PROTECTIVE` read from the mark-engine `Feed`, but the
-> facility is not deployed on devnet. Current status: [`STATUS.md`](../../STATUS.md),
+> collateral at `MARK_PROTECTIVE` read from the mark-engine `Feed`; it is
+> deployed on devnet (2026-10-11) but unusable until the credit-gate custody
+> upgrade (Squads proposal #4) executes; the same applies to **H4**'s "Not
+> deployed". Current status: [`STATUS.md`](../../STATUS.md),
 > [`DEPLOYMENTS.md`](../../DEPLOYMENTS.md).
 
 H2 and H3 need a dated value decision before any constant lands
