@@ -74,3 +74,14 @@ export function offlineCtx(payer: TransactionSigner, accounts: Record<string, [A
   } as unknown as Ctx;
   return { ctx, seen, sent };
 }
+
+type IdlIx = { name: string; discriminator: number[]; accounts: IdlAcc[] };
+type IdlAcc = { name: string; accounts?: IdlAcc[] };
+const flatCount = (as: IdlAcc[]): number => as.reduce((n, a) => n + (a.accounts ? flatCount(a.accounts) : 1), 0);
+
+/** The rails instruction whose discriminator starts `data`. */
+export const instructionName = (data: Uint8Array) =>
+  (idl.instructions as IdlIx[]).find((i) => i.discriminator.every((b, k) => data[k] === b))?.name;
+
+/** How many accounts instruction `name` takes, composites flattened. */
+export const idlAccountCount = (name: string) => flatCount((idl.instructions as IdlIx[]).find((i) => i.name === name)!.accounts);

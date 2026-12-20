@@ -8,20 +8,17 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { address, generateKeyPairSigner, type Address } from "@solana/kit";
 import { settlePlan, type FillPlan } from "../src/crank.ts";
-import { idl, PROGRAM_ID } from "../src/idl.ts";
+import { PROGRAM_ID } from "../src/idl.ts";
 import { holderLinkPda } from "../src/gate.ts";
 import { receiptPda } from "../src/pda.ts";
 import { CREDIT_GATE } from "../src/seasoning.ts";
-import { account, offlineCtx } from "./support/accounts.ts";
+import { account, idlAccountCount, instructionName, offlineCtx } from "./support/accounts.ts";
 
 const TOKEN = address("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
 const SESSION = address("SysvarRent111111111111111111111111111111111");
 const USDC = address("SysvarStakeHistory1111111111111111111111111");
 const ASSET = address("SysvarEpochSchedu1e111111111111111111111111");
 
-type Acc = { name: string; accounts?: Acc[] };
-const settleFill = (idl.instructions as { name: string; discriminator: number[]; accounts: Acc[] }[]).find((i) => i.name === "settle_fill")!;
-const flat = (as: Acc[]): Acc[] => as.flatMap((a) => (a.accounts ? flat(a.accounts) : [a]));
 
 const key = async () => (await generateKeyPairSigner()).address;
 
@@ -47,8 +44,8 @@ test("each fill signs one settle_fill with every IDL account and its index, qty 
   const { out, sent } = await run([{ index: 7, buyer, seller, qty: 3n, price: 980_000n }], { admitted: [buyer] });
   assert.deepEqual(out.map(([t, r]) => [t, r]), [["fill #7", "failed"]]);
   assert.equal(sent.length, 1);
-  assert.deepEqual([...sent[0]!.data.subarray(0, 8)], settleFill.discriminator);
-  assert.equal(sent[0]!.accounts, flat(settleFill.accounts).length);
+  assert.equal(instructionName(sent[0]!.data), "settle_fill");
+  assert.equal(sent[0]!.accounts, idlAccountCount("settle_fill"));
   const args = new DataView(sent[0]!.data.buffer, sent[0]!.data.byteOffset + 8);
   assert.deepEqual([args.getUint32(0, true), args.getBigUint64(4, true), args.getBigUint64(12, true)], [7, 3n, 980_000n]);
 });

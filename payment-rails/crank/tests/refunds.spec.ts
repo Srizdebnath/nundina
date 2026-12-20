@@ -7,9 +7,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { address, generateKeyPairSigner, type Address } from "@solana/kit";
 import { refundAll } from "../src/crank.ts";
-import { idl, PROGRAM_ID, type Struct } from "../src/idl.ts";
+import { PROGRAM_ID, type Struct } from "../src/idl.ts";
 import { keeperPda, sessionKeeperPda } from "../src/pda.ts";
-import { account, b64, offlineCtx } from "./support/accounts.ts";
+import { account, b64, instructionName, offlineCtx } from "./support/accounts.ts";
 
 const CLOCK = address("SysvarC1ock11111111111111111111111111111111");
 const TOKEN = address("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
@@ -20,8 +20,6 @@ const KEEPER_WALLET = address("SysvarS1otHashes111111111111111111111111111");
 const ESCALATE_TO = address("Sysvar1nstructions1111111111111111111111111");
 const NOW = 1_000n;
 
-const nameOf = (data: Uint8Array) =>
-  (idl.instructions as { name: string; discriminator: number[] }[]).find((i) => i.discriminator.every((b, k) => data[k] === b))?.name;
 
 interface Row { escrow: Address; owner: Address; fields: Struct; usdc?: boolean; asset?: boolean; gone?: boolean }
 
@@ -55,7 +53,7 @@ async function run(session: Struct, rows: Row[], opts: { keeperDueAt?: bigint; e
     getProgramAccounts: programAccounts,
   });
   const out = await refundAll(ctx, SESSION, { escalateTo: opts.escalateTo });
-  return { out, signed: sent.map((tx) => tx.map((i) => nameOf(i.data))) };
+  return { out, signed: sent.map((tx) => tx.map((i) => instructionName(i.data))) };
 }
 
 // Fresh keys; escrows sorted, the order refundAll walks them in.

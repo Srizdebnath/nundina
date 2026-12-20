@@ -10,7 +10,7 @@ import { address, generateKeyPairSigner, type Address } from "@solana/kit";
 import { PROGRAM_ID } from "../src/idl.ts";
 import { assignKeeper, registerKeeper, releaseAssignment, topUpKeeper, withdrawKeeper } from "../src/keeper.ts";
 import { configPda, keeperPda, sessionKeeperPda } from "../src/pda.ts";
-import { account, offlineCtx } from "./support/accounts.ts";
+import { account, idlAccountCount, instructionName, offlineCtx } from "./support/accounts.ts";
 
 const TOKEN_2022 = address("TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb");
 const USDC = address("SysvarRent111111111111111111111111111111111");
@@ -30,8 +30,12 @@ const withConfig = async (): Promise<Accounts> => ({
   [USDC]: [TOKEN_2022, new Uint8Array()],
 });
 
-test("register, top-up and withdraw build their instructions from the on-chain config and keeper", async () => {
-  const { ctx, seen } = await world(async (me) => ({
+/** Each signed transaction as [instruction name, account count]. */
+const signed = (sent: { data: Uint8Array; accounts: number }[][]) => sent.map((tx) => tx.map((i) => [instructionName(i.data), i.accounts]));
+const expect = (...names: string[]) => names.map((n) => [[n, idlAccountCount(n)]]);
+
+test("register, top-up and withdraw sign their instructions with every IDL account", async () => {
+  const { ctx, seen, sent } = await world(async (me) => ({
     ...(await withConfig()),
     [await keeperPda(me)]: [PROGRAM_ID, account("Keeper", { wallet: me, vault: VAULT })],
   }));
@@ -41,11 +45,14 @@ test("register, top-up and withdraw build their instructions from the on-chain c
     assert.equal(o.result, "failed");
     assert.equal(seen.blockhash, before + 1, "a program error is not retried");
   }
+  assert.deepEqual(signed(sent), expect("register_keeper", "top_up_keeper", "withdraw_keeper"));
+  // register_keeper's one arg: the bond, u64 LE after the discriminator.
+  assert.equal(new DataView(sent[0]![0]!.data.buffer, sent[0]![0]!.data.byteOffset).getBigUint64(8, true), 5_000_000n);
 });
 
-test("assign and release build their instructions", async () => {
+test("assign and release sign their instructions with every IDL account", async () => {
   const keeperWallet = address("Sysvar1nstructions1111111111111111111111111");
-  const { ctx, seen } = await world(async () => ({
+  const { ctx, seen, sent } = await world(async () => ({
     [SESSION]: [PROGRAM_ID, account("CashSession", { operator: OPERATOR })],
     [await sessionKeeperPda(SESSION)]: [PROGRAM_ID, account("SessionKeeper", { session: SESSION, keeper: await keeperPda(keeperWallet) })],
   }));
@@ -53,6 +60,7 @@ test("assign and release build their instructions", async () => {
   assert.equal((await assignKeeper(ctx, SESSION, operator, keeperWallet)).result, "failed");
   assert.equal((await releaseAssignment(ctx, SESSION)).result, "failed");
   assert.equal(seen.blockhash, 2);
+  assert.deepEqual(signed(sent), expect("assign_keeper", "release_assignment"));
 });
 
 test("guards: no config, not registered, no assignment", async () => {
