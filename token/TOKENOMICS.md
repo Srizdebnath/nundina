@@ -10,14 +10,15 @@ each one today.
 
 | Invariant | Arithmetic | Enforced on-chain? |
 |---|---|---|
-| **I1** backing (`supply == deposits × 10⁶`) | nothing to compute | ❌ **No.** No deposit instruction, no mint-on-deposit or burn-on-redemption script, no recorded supply check. It is enforced by process and event evidence, not by a program (doc 09 §12). Devnet: supply 1.000000 = 1 USDC deposited by hand into the vault sleeve account; the mint authority is the Squads vault (#171) |
-| **I2** NAV | ✅ implemented and tested in `credit-math` (`nav.rs`) | ❌ **No program calls it yet** (no mark engine) |
+| **I1** backing (`supply == deposits × 10⁶`) | nothing to compute | ❌ **Not yet.** The program exists: `npcs-treasury` (#148: `deposit` mints 1:1, `redeem` burns at the published NAV, permissionless `reconcile`) is deployed on devnet at `4Bsz…ut1y` but **not initialized** — the NPCS mint authority is still the Squads vault until Squads proposal #5 executes ([DEPLOYMENTS.md](../DEPLOYMENTS.md)). Until then I1 is enforced by process and event evidence (doc 09 §12). Devnet: supply 1.000000 = 1 USDC deposited by hand into the vault sleeve account (#171) |
+| **I2** NAV | ✅ implemented and tested in `credit-math` (`nav.rs`); the NAV publisher (`services`) runs the same arithmetic off-chain, pinned to the crate's vectors | ⚠️ **Published, not recomputed.** `mark-engine` is live on devnet (#137, #192) and stores each NAV through `publish_nav`, which checks the publisher set but not a SAS attestation of the inputs. NAV #1 = 1.000000 was published to the NPCS feed (#191) |
 | **I3** eligibility | ✅ (#122): SAS read, governor, lot ledger, block-list, Token ACL hooks; deployed (#170) | ✅ **Yes, on the devnet mint (#171).** Freeze authority = Token ACL MintConfig → credit-gate `5ycY…X6XX`; a holder thaws only after SAS attestations + `validate` (holder `BJL7…2EMh` did, tx `2SJryCq3…FvBUPXK`). `holder_cap` (8) and 7-day lot seasoning are enforced by the gate. Gap: the MintConfig authority `7Udt…` can still freeze/thaw by hand until it moves to Squads |
 
-Until P1 wires the gate, the eligibility of every holder rests on the
-operator of one wallet. That is the shape doc 09 §2.1 warns is
-indistinguishable from a honeypot, so the diagram below is the target, not
-the current state.
+I3 is the only invariant a program enforces end to end today. Until the
+MintConfig authority and the treasury hand-over move to Squads, I1 and the
+manual freeze/thaw path still rest on the operators of single keys — the
+shape doc 09 §2.1 warns about — so the diagram below is the target, not the
+current state.
 
 ---
 
@@ -32,7 +33,7 @@ flowchart TB
     end
 
     subgraph I2["I2 · NAV — what it is worth"]
-        T["treasury value<br/>(unbacked: no treasury<br/>or venue exists, supply 0)"] --> G["nav_gross<br/>= floor(treasury × 10¹² ÷ supply)"]
+        T["treasury value<br/>(devnet: 1 USDC sleeve<br/>behind 1.000000 NPCS)"] --> G["nav_gross<br/>= floor(treasury × 10¹² ÷ supply)"]
         G --> F["fee accrual<br/>= floor(nav × 10bps × Δt ÷ year)"]
         F --> P["nav_published = nav_gross − fee<br/>→ SAS-attested weekly mark"]
     end
