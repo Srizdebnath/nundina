@@ -249,6 +249,7 @@ export const REJECT_TEXT: Record<string, string> = {
   NotAccredited: "The market requires accreditation and the attestation says not accredited.",
   KycLevelTooLow: "The identity attestation's KYC level is below the market minimum.",
   InvestorIdChanged: "The wallet is linked to a different investor id than the one now attested.",
+  ExemptionClassClosed: "The market's exemption class admits nobody on this gate (EU MTF only).",
 };
 
 export { hex };
