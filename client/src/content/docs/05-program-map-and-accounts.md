@@ -212,12 +212,9 @@ token (QC-P2). The holder can sell that token like any asset, or `pledge` it to
 `payment-rails` `sweep_proceeds` — facility repayment first, then the holder;
 an unpledged claim's holder `collect`s (queue-claim/src/lib.rs:18-28).
 
-## Open questions
+All eight programs are deployed on devnet; `DEPLOYMENTS.md` records each one's program id, slot, deploy signature, build SHA-256 and upgrade authority (`DEPLOYMENTS.md:16-23`), from `credit-gate` at slot 507271972 to `liquidity-facility` at slot 509828983.
 
-> Open question: which seven programs are individually verified as deployed on
-> devnet, and at which slots? `STATUS.md:33` states 7/8 but `DEPLOYMENTS.md`
-> records addresses only for `payment-rails`. No per-program deployment registry
-> for the other six was found.
+## Open questions
 
 > Open question: the pilot `holder_cap` and `seasoning_seconds` are described as
 > 8 and 7 days in code comments (credit-gate/src/lib.rs:125-128). The live devnet
