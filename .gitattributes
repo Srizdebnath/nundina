@@ -1,0 +1,12 @@
+# Check out text files with LF on every platform. The shell scripts run
+# under bash (CI, WSL), and several parsers (params.toml drift test, NDJSON
+# evidence logs) assume '\n' line endings; a CRLF checkout on Windows with
+# core.autocrlf=true breaks both.
+* text=auto eol=lf
+
+# Binaries: never touch.
+*.so    binary
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.ico   binary
