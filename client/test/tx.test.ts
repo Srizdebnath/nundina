@@ -1,5 +1,5 @@
 /**
- * The ROFR writes are pinned against the programs' own IDLs: every account
+ * The ROFR, commit_bid and reveal writes are pinned against the programs' own IDLs: every account
  * the page sends sits at the IDL's position with the IDL's writability, and
  * the forwarded rails list is `settle_rofr_fill`'s, operator de-signed.
  */
@@ -8,7 +8,7 @@ import { AccountRole, address, type Address } from "@solana/kit";
 import railsIdl from "@/idl/payment_rails.json";
 import auctionIdl from "@/idl/auction_engine.json";
 import { pdas, PROGRAMS, SYSTEM_PROGRAM, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from "@/lib/programs";
-import { closeRofrIx, computeUnitLimitIx, exerciseRofrIx, type RofrAccounts } from "@/lib/tx";
+import { closeRofrIx, commitBidIx, computeUnitLimitIx, exerciseRofrIx, revealIx, type RofrAccounts } from "@/lib/tx";
 
 interface IdlAcc {
   name: string;
@@ -109,5 +109,69 @@ describe("exercise_rofr", () => {
     expect(ixAccounts(auctionIdl as never, "close_rofr").map((m) => m.name)).toEqual(["session", "caller"]);
     expect(ix.accounts!.map((m) => m.role)).toEqual([AccountRole.WRITABLE, AccountRole.READONLY_SIGNER]);
     expect([...computeUnitLimitIx(600_000).data!]).toEqual([2, 0xc0, 0x27, 0x09, 0]);
+  });
+});
+
+const isW = (r: AccountRole) => r === AccountRole.WRITABLE || r === AccountRole.WRITABLE_SIGNER;
+const isS = (r: AccountRole) => r === AccountRole.READONLY_SIGNER || r === AccountRole.WRITABLE_SIGNER;
+
+describe("commit_bid and reveal", () => {
+  it("commit_bid forwards payment-rails deposit account for account", async () => {
+    const b = { session: k(0), railsSession: k(1), owner: k(2), usdcMint: k(3), ownerUsdc: k(4), usdcTokenProgram: TOKEN_PROGRAM };
+    const ix = await commitBidIx(b, new Uint8Array(32).fill(7), 950_000n);
+    const accs = ix.accounts!;
+    const outer = ixAccounts(auctionIdl as never, "commit_bid");
+    const inner = ixAccounts(railsIdl as never, "deposit");
+    expect(accs).toHaveLength(outer.length + inner.length);
+    const escrow = await pdas.escrow(b.railsSession, b.owner);
+    const expected: Record<string, Address> = {
+      session: b.session, owner: b.owner, rails_program: PROGRAMS.rails,
+    };
+    outer.forEach((m, i) => {
+      expect(accs[i]!.address, m.name).toBe(expected[m.name]);
+      expect(isW(accs[i]!.role), m.name).toBe(!!m.writable);
+      expect(isS(accs[i]!.role), m.name).toBe(!!m.signer);
+    });
+    const railsExpected: Record<string, Address> = {
+      config: await pdas.railsConfig(), session: b.railsSession, escrow, vault: await pdas.escrowVault(escrow),
+      usdc_mint: b.usdcMint, owner_token: b.ownerUsdc, owner: b.owner, token_program: TOKEN_PROGRAM, system_program: SYSTEM_PROGRAM,
+    };
+    inner.forEach((m, j) => {
+      const got = accs[outer.length + j]!;
+      expect(got.address, m.name).toBe(railsExpected[m.name]);
+      expect(isW(got.role), m.name).toBe(!!m.writable);
+      expect(isS(got.role), m.name).toBe(!!m.signer);
+    });
+    const disc = auctionIdl.instructions.find((i) => i.name === "commit_bid")!.discriminator;
+    expect([...ix.data!.slice(0, 8)]).toEqual(disc);
+    expect(ix.data!.length).toBe(8 + 32 + 8);
+  });
+
+  it("reveal forwards mark_revealed with the operator signed by CPI, not the wallet", async () => {
+    const nonce = new Uint8Array(32).fill(9);
+    const ix = await revealIx(k(0), k(1), k(2), 950_000n, 5_000_000n, nonce);
+    const accs = ix.accounts!;
+    const outer = ixAccounts(auctionIdl as never, "reveal");
+    const inner = ixAccounts(railsIdl as never, "mark_revealed");
+    expect(accs).toHaveLength(outer.length + inner.length);
+    const operator = await pdas.operator();
+    const expected: Record<string, Address> = {
+      venue: await pdas.venue(), session: k(0), owner: k(2), operator, rails_program: PROGRAMS.rails,
+    };
+    outer.forEach((m, i) => {
+      expect(accs[i]!.address, m.name).toBe(expected[m.name]);
+      expect(isW(accs[i]!.role), m.name).toBe(!!m.writable);
+      expect(isS(accs[i]!.role), m.name).toBe(!!m.signer);
+    });
+    const railsExpected: Record<string, Address> = { session: k(1), escrow: await pdas.escrow(k(1), k(2)), operator };
+    inner.forEach((m, j) => {
+      const got = accs[outer.length + j]!;
+      expect(got.address, m.name).toBe(railsExpected[m.name]);
+      expect(isW(got.role), m.name).toBe(!!m.writable);
+      expect(isS(got.role), m.name).toBe(false); // the engine signs for its operator PDA
+    });
+    const disc = auctionIdl.instructions.find((i) => i.name === "reveal")!.discriminator;
+    expect([...ix.data!.slice(0, 8)]).toEqual(disc);
+    expect([...ix.data!.slice(8 + 16)]).toEqual([...nonce]);
   });
 });
