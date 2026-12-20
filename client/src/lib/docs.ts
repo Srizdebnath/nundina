@@ -178,6 +178,22 @@ export function slugifyHeading(text: string): string {
 export type Heading = { level: number; text: string; id: string };
 
 /**
+ * Plain text of an inline heading: links become their label, code spans keep
+ * their contents verbatim (`NAV_effective` stays NAV_effective), and outside
+ * code only emphasis markers are dropped — an intraword `_` is not emphasis.
+ */
+function headingText(raw: string): string {
+  return raw
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .split(/(`[^`]*`)/)
+    .map((part, i) =>
+      i % 2 === 1 ? part.slice(1, -1) : part.replace(/[*~]/g, "").replace(/(^|\W)_+|_+(?=\W|$)/g, "$1"),
+    )
+    .join("")
+    .trim();
+}
+
+/**
  * Extract h2–h4 headings (in document order) for the on-page table of contents.
  * Skips fenced code blocks and h1 (the chapter title).
  */
@@ -194,10 +210,7 @@ export function extractHeadings(md: string): Heading[] {
     const m = /^(#{2,4})\s+(.+?)\s*$/.exec(line);
     if (!m) continue;
     const level = m[1].length;
-    const text = m[2]
-      .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-      .replace(/[`*_~]/g, "")
-      .trim();
+    const text = headingText(m[2]);
     let id = slugifyHeading(text);
     const count = seen.get(id) ?? 0;
     seen.set(id, count + 1);
