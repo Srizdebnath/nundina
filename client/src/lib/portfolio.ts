@@ -24,8 +24,8 @@ export interface Portfolio {
 }
 
 // Offsets after the 8-byte discriminator (IDL field order).
-const REQUEST_HOLDER_OFFSET = 8 + 32 + 8; // queue, id
-const POSITION_BORROWER_OFFSET = 8 + 32; // config
+export const REQUEST_HOLDER_OFFSET = 8 + 32 + 8; // queue, id
+export const POSITION_BORROWER_OFFSET = 8 + 32; // config
 
 export async function loadPortfolio(wallet: Address, mint: Address): Promise<Portfolio> {
   const [linkA, lotsA] = await Promise.all([pdas.holderLink(mint, wallet), pdas.lots(mint, wallet)]);
