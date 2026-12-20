@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import auctionIdl from "@/idl/auction_engine.json";
 import { address } from "@solana/kit";
 import { fromHex, hex } from "@/lib/borsh";
-import { clockPhase, curves, fmt6, gross, navToPrice, parseUnits, type OrderView } from "@/lib/session";
+import { clockPhase, curves, fmt6, gross, navToPrice, parseUnits, PHASES, type OrderView } from "@/lib/session";
 import { commitment } from "@/lib/tx";
 
 const owner = address("BJL7L58MX82DiGxtjcq5VbzWuLLZe26U6R8PCfdJ2EMh");
@@ -99,5 +100,14 @@ describe("commitment (AE-P3)", () => {
     ]) {
       expect(hex(other)).not.toBe(hex(c));
     }
+  });
+});
+
+describe("session phases", () => {
+  // The session page draws PHASES as a progress bar and shows Failed apart;
+  // a phase appended to auction-engine's enum must be placed here too.
+  it("PHASES plus Failed are exactly the auction-engine Phase variants", () => {
+    const phase = (auctionIdl.types as { name: string; type: { variants?: { name: string }[] } }[]).find((t) => t.name === "Phase")!;
+    expect([...PHASES, "Failed"].sort()).toEqual(phase.type.variants!.map((v) => v.name).sort());
   });
 });
