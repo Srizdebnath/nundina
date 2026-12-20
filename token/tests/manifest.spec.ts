@@ -13,7 +13,7 @@ type Scalar = string | number | boolean;
 function parseParams(src: string): Record<string, Record<string, Scalar>> {
   const out: Record<string, Record<string, Scalar>> = {};
   let section = "";
-  for (const raw of src.split("\n")) {
+  for (const raw of src.split(/\r?\n/)) {
     const line = raw.replace(/\s+#.*$/, "").replace(/^#.*$/, "").trim();
     if (!line) continue;
     const sec = line.match(/^\[([^\]]+)\]$/);
